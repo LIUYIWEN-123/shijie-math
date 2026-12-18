@@ -220,6 +220,10 @@ async function createStudentAccount(form){
   learningData.accounts.push(account);learningData.students.push({id:account.studentId,name:item.name,className:item.className,avatar:item.name.slice(0,1),joined:day()});learningData.collected.push(account.studentId);learningStudent=account.studentId;saveLearning();render(false);box('学生账号已创建',`<p>请把下面信息单独发给 ${esc(item.name)}。</p><div class="credential-card"><b>账号　${esc(account.username)}</b><b>初始密码　${esc(result?.initialPassword||item.password)}</b></div><p class="small">建议学生第一次登录后修改密码。</p>`);notify('学生账号已创建');
  }catch(error){notify(error.message||'创建账号失败')}
 }
+async function changeLearningPassword(form){
+ const payload={currentPassword:form.currentPassword.value,newPassword:form.newPassword.value};
+ try{if(learningEndpoint())await learningApi('/api/auth/password',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});else{const item=learningData.accounts.find(x=>x.username===learningAuth.username);if(!item||item.password!==payload.currentPassword)throw Error('当前密码不正确');item.password=payload.newPassword;saveLearning()}modal.close();notify('密码已修改')}catch(error){notify(error.message||'修改密码失败')}
+}
 
 const DAILY_SIZE=12;
 function day(d=new Date()){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
@@ -398,7 +402,7 @@ function historyView(){
  box('学习记录',`<p>共练习 ${log.length} 次，答对 ${log.filter(x=>x.ok).length} 次。重复练习和自评计入统计。</p><h3>最近 30 次练习</h3>${log.slice(0,30).map(l=>{let x=byId[l.id];return `<a href="#q/${x.id}" class="row"><div><strong>${title(x)}</strong><small>${l.date} · ${x.y}${x.p}第 ${x.n} 题</small></div><span class="${l.ok?'green':'badtext'}">${l.ok?'正确':'错误'}</span></a>`}).join('')||'<p class="small">完成第一题后，这里会显示答题记录。</p>'}`)
 }
 function profile(){
- box('学习设置与数据备份',`<p>江西高考 · 全国Ⅰ卷优先 · 目标 90 分</p><p>${volatile?'当前浏览器禁止本地存储，关闭前请导出记录。':'记录保存在当前设备的浏览器中。换设备、更新文件或清空浏览器数据前请先导出备份。'}</p><div class="actions"><button class="primary" data-do="export">导出记录</button><button class="plain" data-do="import">导入备份</button><button class="plain" data-do="plan">学习计划</button></div><label class="endpoint-setting">学情中心 Worker 地址<input id="worker-endpoint" value="${esc(localStorage.getItem(learningApiKey)||'')}" placeholder="https://xxx.workers.dev"></label><button class="soft" data-do="save-endpoint">保存远端地址</button>`)
+ box('学习设置与数据备份',`<p>江西高考 · 全国Ⅰ卷优先 · 目标 90 分</p><p>${volatile?'当前浏览器禁止本地存储，关闭前请导出记录。':'记录保存在当前设备的浏览器中。换设备、更新文件或清空浏览器数据前请先导出备份。'}</p><div class="actions"><button class="primary" data-do="export">导出记录</button><button class="plain" data-do="import">导入备份</button><button class="plain" data-do="plan">学习计划</button></div><label class="endpoint-setting">学情中心 Worker 地址<input id="worker-endpoint" value="${esc(localStorage.getItem(learningApiKey)||'')}" placeholder="https://xxx.workers.dev"></label><button class="soft" data-do="save-endpoint">保存远端地址</button>${learningAuth?`<form id="password-form" class="endpoint-setting"><b>修改登录密码</b><input name="currentPassword" type="password" placeholder="当前密码" required><input name="newPassword" type="password" minlength="8" placeholder="新密码，至少 8 位" required><button class="soft" type="submit">修改密码</button></form>`:''}`)
 }
 let pending;
 $('#restore').onchange=async e=>{
@@ -424,7 +428,7 @@ function search(v){
  v=v.trim();location.hash=(route().startsWith('wrong')?'wrong':'bank')+(v?'?s='+encodeURIComponent(v):'');
  $('.suggest')?.replaceChildren()
 }
-document.addEventListener('submit',e=>{e.preventDefault(); if(e.target.id==='learning-login-form'){loginLearning(e.target);return} if(e.target.id==='create-student-form'){createStudentAccount(e.target);return} if(e.target.id==='learning-upload-form'){uploadLearningMaterial(e.target);return} if(e.target.id==='collect-student-form'){collectStudent(e.target);return} if(e.target.id==='advice-form'){const text=e.target.text.value.trim();if(text){const item={id:'ad-'+Date.now(),studentId:learningStudent,text,created:day()};learningData.advice.unshift(item);saveLearning();persistLearning('/api/advice',item);render(false);notify('建议已保存')}return} if(e.target.id==='exercise-form'){publishExercise(e.target);return} const input=e.target.querySelector('input'); if(input)search(input.value)});
+document.addEventListener('submit',e=>{e.preventDefault(); if(e.target.id==='learning-login-form'){loginLearning(e.target);return} if(e.target.id==='password-form'){changeLearningPassword(e.target);return} if(e.target.id==='create-student-form'){createStudentAccount(e.target);return} if(e.target.id==='learning-upload-form'){uploadLearningMaterial(e.target);return} if(e.target.id==='collect-student-form'){collectStudent(e.target);return} if(e.target.id==='advice-form'){const text=e.target.text.value.trim();if(text){const item={id:'ad-'+Date.now(),studentId:learningStudent,text,created:day()};learningData.advice.unshift(item);saveLearning();persistLearning('/api/advice',item);render(false);notify('建议已保存')}return} if(e.target.id==='exercise-form'){publishExercise(e.target);return} const input=e.target.querySelector('input'); if(input)search(input.value)});
 document.addEventListener('input',e=>{
  if(e.target.type!=='search')return;
  let val=e.target.value.trim();

@@ -1,12 +1,12 @@
 
 const prefix = 'shijie-math-' + self.registration.scope + '-';
-const version = prefix + '55da9630260a2492';
+const version = prefix + '4bdd0147e1271adc';
 const home = new URL('./', self.registration.scope).href;
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const store = await caches.open(version);
     const response = await fetch(home, {cache:'reload'});
-    if (!response.ok || !(await response.clone().text()).includes('function gradeChoice(')) throw new Error('Page unavailable');
+    if (!response.ok || !(await response.clone().text()).includes('const portal =')) throw new Error('Page unavailable');
     await store.put(home, response);
     await self.skipWaiting();
   })());
@@ -26,6 +26,12 @@ self.addEventListener('fetch', event => {
     || ![home,home+'index.html'].includes(url.href)) return;
   event.respondWith((async () => {
     const saved = await (await caches.open(version)).match(home);
-    return saved || fetch(event.request);
+    try {
+      const online = await fetch(event.request);
+      return online.ok ? online : saved || online;
+    } catch(error) {
+      if(saved) return saved;
+      throw error;
+    }
   })());
 });

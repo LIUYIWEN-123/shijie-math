@@ -1,6 +1,6 @@
 
 const prefix = 'shijie-math-' + self.registration.scope + '-';
-const version = prefix + '4dcd016cdfda4be4';
+const version = prefix + '20d383a625177282';
 const home = new URL('./', self.registration.scope).href;
 const practiceURL = new URL('practice.js?v=29f9decf2e57b600',self.registration.scope).href;
 self.addEventListener('install', event => {

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-hixTsHGrEtIO0GNRtKSFV9AI2CDhQOJ0bWVCB6NfuRE=' 'sha256-4ndQ1JBX7f3jMeavPNojRo/kwcDMsHi8nrH4nef2PrQ=' 'sha256-uZVt/6V2H2TRr6jwTuQ1qmXArImOOF8jbw2BWjMP7cw=' 'sha256-HIYpB3qeVj2/+kTn/RDeq/UlNwa+DoUYZnWTDjlBxUQ=' 'sha256-Mufl2scmMXsv+snhJFtrM36JnXH6lT6k6eBfdZWvH0s=' 'sha256-2jELGFXfSj+HqWLJYVrUr5b250UeVvhdXFVq1ittiOI=' 'sha256-9LaUH3tvf3HD45+j9+WrT3mHmulTQksb+T1NXdgpQ4s='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://shijie-math-123.pages.dev; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-hixTsHGrEtIO0GNRtKSFV9AI2CDhQOJ0bWVCB6NfuRE=' 'sha256-4ndQ1JBX7f3jMeavPNojRo/kwcDMsHi8nrH4nef2PrQ=' 'sha256-uZVt/6V2H2TRr6jwTuQ1qmXArImOOF8jbw2BWjMP7cw=' 'sha256-2VtaiMU67YE/NrydK6r6M/Ttu3foXp5BKHLAZrDImnQ=' 'sha256-Mufl2scmMXsv+snhJFtrM36JnXH6lT6k6eBfdZWvH0s=' 'sha256-2jELGFXfSj+HqWLJYVrUr5b250UeVvhdXFVq1ittiOI=' 'sha256-RyzGiuWwXFINM0zj91YbxFvxcP73b4FpUf8k1MTp+W8='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://shijie-math-123.pages.dev; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="robots" content="index, follow">
 <meta name="description" content="每日三题挑战，按考点练高考真题，查找名校模拟卷。在学情中心上传试卷、接收老师建议。">
 <meta charset="utf-8">
@@ -108,7 +108,7 @@ dialog:has(.classroom){max-height:86dvh}
 
 </style>
 
-<link rel="manifest" href="./app.webmanifest"></head>
+<link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icon180.png"><link rel="icon" href="./icon192.png"></head>
 <body>
 <header><div class="wrap bar">
 <a class="brand" href="#home"><svg width="41" height="41" viewBox="0 0 40 40"><path d="M2 10q9-1 17 5v22Q11 31 2 32Z" fill="#568fff"/><path d="M21 15q8-6 17-5v22q-9-1-17 5" fill="#295ff0"/><path d="M7 5q6 0 12 6v17q-6-5-12-5" fill="#a6d6ff"/><path d="m9 22 7 6L31 9m-8 0h8v8" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/><path d="m30 0 1.8 4.6L36 6l-4.2 1.6L30 12l-1.7-4.4L24 6l4.3-1.4" fill="#ffb135"/></svg>拾阶数学</a>
@@ -259,7 +259,7 @@ const portal = (() => {
   function header(){
     return `<div class="head account-head"><div><h1>${isTeacher()?'教师工作台':'我的学情'}</h1>
       <span class="muted">${esc(user.name)} · ${esc(user.username)}</span></div>
-      <div class="actions">${user.canCreateTeachers?button('teacher','新建教师账号','soft'):''}${button('reload','刷新','link')}${button('settings','改密','link')}${button('logout','退出登录')}</div></div>`;
+      <div class="actions">${button('library',isTeacher()?'上传试卷 · 试卷库':'老师的试卷','primary')}${user.canCreateTeachers?button('teacher','新建教师账号','soft'):''}${button('reload','刷新','link')}${button('settings','改密','link')}${button('logout','退出登录')}</div></div>`;
   }
   function accountForm(teacher=false){
     const role=teacher?'教师':'学生';
@@ -388,6 +388,75 @@ const portal = (() => {
       show(header()+`<div class="work ${isTeacher()?'with-list':''}">${isTeacher()?roster(rows):''}<div class="records">${dossier(info)}</div></div>`);
     }catch(e){show(header()+`<p class="note">${esc(e.message)}，请点击刷新。</p>`)}
   }
+  function showLibrary(){
+    const teacher=isTeacher();
+    box(teacher?'我的试卷库':'老师的试卷',`<div class="classroom">
+      ${teacher?`<form id="publish-papers">
+        <label>选择多份试卷 · 每份最多 10 MB<input type="file" multiple required accept=".pdf,.jpg,.jpeg,.png,.webp"></label>
+        <small>用文件名作标题。发布后，你名下的所有学生都能下载。个人答题卡请通过学生档案提交。</small>
+        <button class="primary">发布给我的学生</button></form>`:''}
+      <p id="publish-status" role="status"></p>
+      <input type="text" id="library-filter" placeholder="按试卷名搜索" aria-label="搜索教师试卷">
+      <div id="library-rows">加载中…</div></div>`);
+    const list=$('#library-rows'),status=$('#publish-status'),filter=$('#library-filter');
+    let rows=[];
+    function paint(){
+      list.innerHTML=rows.filter(r=>r.title.toLowerCase().includes(filter.value.trim().toLowerCase())).map(r=>`
+        <div class="row"><div class="grow"><strong>${esc(r.title)}</strong>
+        <small>${date(r.created)} · ${r.visible?'已发布':'已撤回'}</small>
+        <button class="link blue" data-library="1" data-file="${esc(r.id)}" data-name="${esc(r.fileName)}">下载试卷</button></div>
+        ${teacher?`<button class="soft" data-toggle="${esc(r.id)}">${r.visible?'撤回':'重新发布'}</button>`:''}</div>`).join('')||'<p>暂无匹配的试卷</p>';
+    }
+    let revision=0;
+    async function refresh(){
+      const id=++revision;
+      try{
+        const result=await api('library');
+        if(id===revision){rows=result;paint()}
+      }catch(e){if(id===revision)list.textContent=e.message}
+    }
+    filter.oninput=paint;
+    list.onclick=async e=>{
+      const b=e.target.closest('[data-toggle]');
+      if(!b)return;
+      const row=rows.find(x=>x.id===b.dataset.toggle);
+      b.disabled=true;
+      try{
+        await api('library/'+row.id,{visible:!row.visible});
+        await refresh();
+      }catch(err){status.textContent=err.message}
+      finally{b.disabled=false}
+    };
+    refresh();
+    if(!teacher)return;
+    const form=$('#publish-papers');
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      const input=form.querySelector('input'),files=[...input.files];
+      const submit=form.querySelector('button');
+      if(submit.disabled)return;
+      submit.disabled=input.disabled=true;
+      const failures=[];
+      let success=0;
+      for(const [i,file] of files.entries()){
+        if(!form.isConnected)break;
+        status.textContent=`上传 ${i+1} / ${files.length} · ${file.name}`;
+        const fd=new FormData();
+        fd.set('file',file);
+        fd.set('title',file.name.replace(/\.[^.]+$/,'') || file.name);
+        try{
+          if(file.size>10485760)throw Error('超过 10 MB');
+          await api('library',fd);
+          success++;
+        }catch(err){failures.push(file.name+' · '+err.message)}
+      }
+      status.textContent=['已发布 '+success+' 份',...failures].join('\n');
+      form.reset();
+      filter.value='';
+      submit.disabled=input.disabled=false;
+      await refresh();
+    };
+  }
   function dialogForm(action){
     const forms={
       create:['创建学生账号',accountForm()],
@@ -477,6 +546,7 @@ const portal = (() => {
         await navigator.clipboard.writeText(document.querySelector('.credentials').textContent);
         b.textContent='已复制';
       }else if(action==='settings')profile();
+      else if(action==='library')showLibrary();
       else if(action==='reload')await open();
       else if(action)dialogForm(action);
       else if(b.dataset.student){
@@ -487,7 +557,7 @@ const portal = (() => {
         await api('review'+target(),{id:b.dataset.review});
         await open();
       }else if(b.dataset.file){
-        const blob=await api('files/'+encodeURIComponent(b.dataset.file),null,true);
+        const blob=await api((b.dataset.library?'library/':'files/')+encodeURIComponent(b.dataset.file),null,true);
         const a=document.createElement('a');
         a.href=URL.createObjectURL(blob);
         a.download=b.dataset.name;
@@ -1038,7 +1108,40 @@ SOFTWARE.
 
 <script>
 if ('serviceWorker' in navigator && window.isSecureContext) {
-  navigator.serviceWorker.register('./sw.js').then(() => navigator.serviceWorker.ready)
+  let installPrompt;
+  const install=document.createElement('button');
+  install.textContent='安装应用';
+  document.querySelector('footer').prepend(install);
+  window.addEventListener('beforeinstallprompt',event=>{
+    event.preventDefault();
+    installPrompt=event;
+  });
+  install.onclick=async()=>{
+    if(installPrompt){
+      const prompt=installPrompt;
+      installPrompt=null;
+      await prompt.prompt();
+    }else{
+      box('安装拾阶数学','<p>iPhone 请用 Safari 打开，点分享，再选「添加到主屏幕」。</p><p>安卓或电脑请用 Chrome 或 Edge 打开，在浏览器菜单中选择「安装应用」或「添加到主屏幕」。</p>');
+    }
+  };
+  if(matchMedia('(display-mode: standalone)').matches || navigator.standalone)install.hidden=true;
+  const hadController=Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{
+    if(!hadController)return;
+    const update=document.createElement('button');
+    update.className='primary';
+    update.style.cssText='position:fixed;right:16px;bottom:90px;z-index:20';
+    update.textContent='新版已就绪，点击更新';
+    update.onclick=()=>location.reload();
+    document.body.append(update);
+  });
+  navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(registration=>{
+    document.addEventListener('visibilitychange',()=>{
+      if(!document.hidden)registration.update().catch(()=>{});
+    });
+    return navigator.serviceWorker.ready;
+  })
     .then(() => {
       const el = document.createElement('span');
       el.textContent = ' · 可离线练习';

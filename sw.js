@@ -1,6 +1,6 @@
 
 const prefix = 'shijie-math-' + self.registration.scope + '-';
-const version = prefix + '4bdd0147e1271adc';
+const version = prefix + '552442cb3ef4ee82';
 const home = new URL('./', self.registration.scope).href;
 self.addEventListener('install', event => {
   event.waitUntil((async () => {

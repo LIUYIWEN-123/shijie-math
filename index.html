@@ -242,13 +242,14 @@ const portal = (() => {
   function header(){
     return `<div class="head account-head"><div><h1>${isTeacher()?'教师工作台':'我的学情'}</h1>
       <span class="muted">${esc(user.name)} · ${esc(user.username)}</span></div>
-      <div class="actions">${button('reload','刷新','link')}${button('settings','改密','link')}${button('logout','退出登录')}</div></div>`;
+      <div class="actions">${user.canCreateTeachers?button('teacher','新建教师账号','soft'):''}${button('reload','刷新','link')}${button('settings','改密','link')}${button('logout','退出登录')}</div></div>`;
   }
-  function newStudent(){
-    return `<form data-op="create"><label>学生姓名<input name="name" required maxlength="32"></label>
-    <label>班级（选填）<input name="className" maxlength="32"></label>
+  function accountForm(teacher=false){
+    const role=teacher?'教师':'学生';
+    return `<form data-op="${teacher?'teacher':'create'}"><label>${role}姓名<input name="name" required maxlength="32"></label>
+    ${teacher?'':'<label>班级（选填）<input name="className" maxlength="32"></label>'}
     <label>账号<input name="username" required autocapitalize="off" maxlength="32" placeholder="3–32 位，字母或数字开头"></label>
-    ${pass('password','初始密码 · 至少 10 位')}${submit('创建学生账号')}</form>`;
+    ${pass('password','初始密码 · 至少 10 位')}${submit('创建'+role+'账号')}</form>`;
   }
   function roster(rows){
     return `<aside class="panel roster"><div class="head"><h2>我的学生 · ${rows.length}</h2>${button('create','新建账号','soft')}</div>
@@ -371,7 +372,8 @@ const portal = (() => {
   }
   function dialogForm(action){
     const forms={
-      create:['创建学生账号',newStudent()],
+      create:['创建学生账号',accountForm()],
+      teacher:['新建教师账号',accountForm(true)],
       upload:['上传学习材料',materialForm()],
       exercise:['发布巩固练习',exerciseForm()],
       advice:['写学习建议',`<form data-op="advice"><label>附加专项练习<select name="topic"><option value="">只发建议</option>${keys.map(k=>`<option value="${k}">${topics[k].name} · 任选 3 题</option>`).join('')}</select></label><label>建议内容<textarea rows="5" name="text" maxlength="2000" required></textarea></label>${submit('发送给学生')}</form>`],
@@ -381,7 +383,7 @@ const portal = (() => {
     };
     const [title,html]=forms[action];
     box(title,`<div class="classroom">${html}</div>`);
-    if(action==='create' || action==='reset'){
+    if(['teacher','create','reset'].includes(action)){
       const field=modal.querySelector('input[name=password]');
       field.value=Array.from(crypto.getRandomValues(new Uint8Array(15)),n=>'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'[n%57]).join('');
       field.closest('label').insertAdjacentHTML('afterend','<small>已生成随机初始密码，可自行替换。提交后可复制登录信息。</small>');
@@ -406,6 +408,8 @@ const portal = (() => {
       location.hash='learning';
       clear('密码已更新，请用新密码重新登录');
       return;
+    }else if(action==='teacher'){
+      created=await api('teachers',values);
     }else if(action==='create'){
       created=await api('students',values);
       if(version===generation)selected=created.id;
@@ -420,7 +424,7 @@ const portal = (() => {
     if(created || action==='reset'){
       const recipient=created?.username || document.querySelector('.roster-list [aria-pressed=true] small')?.textContent.split('　')[0];
       const share=`拾阶数学\n${live}/#learning\n${recipient?'账号　'+recipient+'\n':''}初始密码　${values.password}\n首次登录请先修改密码。`;
-      box(created?'账号已创建':'密码已重置',`<p>请单独发给这名学生，关闭后初始密码不再显示。</p><pre class="credentials">${esc(share)}</pre>${button('copy','复制登录信息','soft')}`);
+      box(created?'账号已创建':'密码已重置',`<p>请单独发给这位${action==='teacher'?'老师':'学生'}，关闭后初始密码不再显示。</p><pre class="credentials">${esc(share)}</pre>${button('copy','复制登录信息','soft')}`);
     }else if(action!=='login')notify('已保存');
     await open();
   }

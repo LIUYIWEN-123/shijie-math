@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-hixTsHGrEtIO0GNRtKSFV9AI2CDhQOJ0bWVCB6NfuRE=' 'sha256-4ndQ1JBX7f3jMeavPNojRo/kwcDMsHi8nrH4nef2PrQ=' 'sha256-uZVt/6V2H2TRr6jwTuQ1qmXArImOOF8jbw2BWjMP7cw=' 'sha256-2VtaiMU67YE/NrydK6r6M/Ttu3foXp5BKHLAZrDImnQ=' 'sha256-Mufl2scmMXsv+snhJFtrM36JnXH6lT6k6eBfdZWvH0s=' 'sha256-2jELGFXfSj+HqWLJYVrUr5b250UeVvhdXFVq1ittiOI=' 'sha256-RyzGiuWwXFINM0zj91YbxFvxcP73b4FpUf8k1MTp+W8='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://shijie-math-123.pages.dev; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-hixTsHGrEtIO0GNRtKSFV9AI2CDhQOJ0bWVCB6NfuRE=' 'sha256-4ndQ1JBX7f3jMeavPNojRo/kwcDMsHi8nrH4nef2PrQ=' 'sha256-uZVt/6V2H2TRr6jwTuQ1qmXArImOOF8jbw2BWjMP7cw=' 'sha256-Q0wDOKN8fucgzsUtbVbGE0wTbTtL7D6lDgJnLPaTuBk=' 'sha256-Mufl2scmMXsv+snhJFtrM36JnXH6lT6k6eBfdZWvH0s=' 'sha256-2jELGFXfSj+HqWLJYVrUr5b250UeVvhdXFVq1ittiOI=' 'sha256-RyzGiuWwXFINM0zj91YbxFvxcP73b4FpUf8k1MTp+W8='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://shijie-math-123.pages.dev; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="robots" content="index, follow">
 <meta name="description" content="每日三题挑战，按考点练高考真题，查找名校模拟卷。在学情中心上传试卷、接收老师建议。">
 <meta charset="utf-8">
@@ -106,6 +106,9 @@ dialog:has(.classroom){max-height:86dvh}
 }
 @media(min-width:701px) and (max-width:810px){.bar .goal{display:none}}
 
+
+.classroom label.keep-login{display:flex;align-items:center;gap:8px;cursor:pointer}
+.classroom .keep-login input{width:18px;height:18px;flex:none;margin:0;accent-color:#3266f6}
 </style>
 
 <link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icon180.png"><link rel="icon" href="./icon192.png"></head>
@@ -161,6 +164,7 @@ const portal = (() => {
   const live = 'https://shijie-math-123.pages.dev';
   const apiRoot = location.hostname==='localhost' ? '/api/' : live+'/api/';
   const key = 'shijie.session.v3';
+  const savedKey='shijie.device.v1';
   let user, token, selected, generation = 0;
   const isTeacher = () => user?.role==='teacher';
   const active = () => location.hash==='#learning';
@@ -174,7 +178,7 @@ const portal = (() => {
     const headers = {};
     const session = token;
     if(session) headers.Authorization='Bearer '+session;
-    const options={headers,signal:AbortSignal.timeout?.(body instanceof FormData?90000:25000),cache:'no-store',credentials:'omit',redirect:'error'};
+    const options={headers,signal:AbortSignal.timeout?.(body instanceof FormData?90000:25000),cache:'no-store',credentials:'same-origin',redirect:'error'};
     if(body){
       options.method='POST';
       if(body instanceof FormData) options.body=body;
@@ -196,13 +200,22 @@ const portal = (() => {
     if(session!==token)throw Error('登录状态已变更');
     return result;
   }
-  function remember(value){
+  function remember(value,persistent=false){
+    const previous=token;
     token=value;
-    try {
-      if(value)sessionStorage.setItem(key,value);
-      else sessionStorage.removeItem(key);
-    }catch{}
+    try{
+      sessionStorage.removeItem(key);
+      if(previous && localStorage.getItem(savedKey)===previous)localStorage.removeItem(savedKey);
+      if(!value)return;
+      if(persistent)localStorage.setItem(savedKey,value);
+      else sessionStorage.setItem(key,value);
+    }catch{
+      if(value)notify('浏览器限制了存储，关闭页面后可能需要重新登录');
+    }
   }
+  window.addEventListener('storage',event=>{
+    if(token && event.oldValue===token && event.key===savedKey)clear('登录状态已改变');
+  });
   function setUser(account){
     user=account;
     selected=null;
@@ -227,7 +240,7 @@ const portal = (() => {
     notify(message);
   }
   async function start(){
-    try {token=sessionStorage.getItem(key)}catch{}
+    try {token=sessionStorage.getItem(key)||localStorage.getItem(savedKey)}catch{}
     if(token){
       app.innerHTML='<p class="note">正在恢复学习档案…</p>';
       try{
@@ -236,7 +249,17 @@ const portal = (() => {
           const result=await api('dossier');
           data.log=validLog(result.log);
         }
-      }catch(e){clear(e.message);return}
+      }catch(e){
+        if(!token)return;
+        if(active()){
+          app.innerHTML='<section class="panel"><p>暂时无法恢复登录，请检查网络。</p><button class="primary" id="retry-login">重试</button></section>';
+          $('#retry-login').onclick=start;
+          return;
+        }
+        token=null;
+        setUser(null);
+        notify('暂时使用访客模式，联网后刷新即可恢复登录');
+      }
     }
     render();
   }
@@ -246,7 +269,10 @@ const portal = (() => {
       <div class="login-intro"><b>拾阶数学</b><h1>学情中心</h1><p>交试卷，查反馈。</p></div>
       <form data-op="login"><h2>账号登录</h2><p class="muted">学生请使用老师发放的账号。</p>
       <label>账号<input name="username" autocapitalize="off" autocomplete="username" required maxlength="32"></label>
-      ${pass('password','密码',true)}${submit('登录')}
+      ${pass('password','密码',true)}
+      <label class="keep-login"><input name="remember" type="checkbox" ${matchMedia('(display-mode: standalone)').matches || navigator.standalone?'checked':''}>在这台设备上保持登录 30 天</label>
+      <small>仅在个人设备上勾选。共用电脑请用完后退出。</small>
+      ${submit('登录')}
       <small>首次登录需修改密码。忘记密码请联系老师重置。</small></form></section>`;
   }
   function passwordForm(){
@@ -484,9 +510,10 @@ const portal = (() => {
     const student=target();
     let created;
     if(action==='login'){
+      values.remember=fd.has('remember');
       const result=await api('login',values);
       if(version!==generation)return;
-      remember(result.token);
+      remember(result.token,result.persistent);
       setUser(result.account);
 
     }else if(action==='password'){
